@@ -1861,7 +1861,7 @@ echo eb_selbstpruefung_html();
 <!-- ================= Reiter: Logdateien ================= -->
 <div class="sm-seite<?= $eb_tab === 'tab-log' ? ' sm-active' : '' ?>" id="tab-log">
 <h2><?= eb_e(eb_t('LOG.H')) ?></h2>
-<p class="sm-hilfe"><?= eb_t('LOG.ERKLAERUNG') ?>
+<p class="sm-hilfe"><?= eb_t('LOG.ERKLAERUNG') ?>&#32;
 <span class="sm-mono"><?= eb_e($eb_p['log']) ?></span></p>
 <?php if ($eb_logzeilen) { ?>
 <div class="sm-log"><?= eb_e(implode("\n", $eb_logzeilen)) ?></div>
