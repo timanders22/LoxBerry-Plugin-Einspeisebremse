@@ -2,7 +2,7 @@
 /**
  * Einspeisebremse - Bedienoberflaeche
  *
- * Reiter: Einstellungen | MQTT | Einbindung in Loxone | Test | Logdateien
+ * Reiter: Einstellungen | Schaubild | MQTT | Einbindung in Loxone | Test | Logdateien
  *
  * Diese Datei ist NUR Oberflaeche. Gerechnet wird in eb_regel.php,
  * gemessen und gestellt in bin/eb_dienst.php.
@@ -11,6 +11,10 @@
  * Kompatibel mit PHP 7.4 und PHP 8.x (LoxBerry 3.x/4.x).
  */
 
+require_once __DIR__ . '/eingaben.php';
+eingaben_pruefen(array('s_adresse' => 1, 's_anteil' => 1, 's_art' => 1, 's_auffrisch' => 1, 's_einheit' => 1, 's_inhalt' => 1,
+    's_name' => 1, 's_spitze' => 1, 's_still' => 1, 'tts_ziel_art' => 1, 'tts_ziel_ein' => 1, 'tts_ziel_laut' => 1,
+    'tts_ziel_loeschen' => 1, 'tts_ziel_sprache' => 1, 'tts_ziel_wo' => 1));
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
 
 /* Die Bibliothek liegt im UNANGEMELDETEN Bereich. Der Weg dorthin sieht im
@@ -44,7 +48,7 @@ if ($eb_p['home'] !== '' && is_file($eb_p['home'] . '/libs/phplib/loxberry_syste
  * Ausschreiben allein genuegt aber nicht: dass diese Liste, die Leiste
  * weiter unten und die Bereiche zusammenpassen, misst der Reiter Test
  * nach. Wer hier einen Reiter ergaenzt, ergaenzt drei Stellen. */
-$eb_reiter_liste = array('tab-settings', 'tab-mqtt', 'tab-loxone', 'tab-test', 'tab-log');
+$eb_reiter_liste = array('tab-settings', 'tab-schaubild', 'tab-mqtt', 'tab-loxone', 'tab-test', 'tab-log');
 $eb_tab = 'tab-settings';
 if (isset($_POST['activetab']) && in_array((string) $_POST['activetab'], $eb_reiter_liste, true)) {
     $eb_tab = (string) $_POST['activetab'];
@@ -219,6 +223,15 @@ if ($eb_wache !== '') {
 
 $eb_testausgabe = '';
 $eb_post = (isset($_SERVER['REQUEST_METHOD']) ? $_SERVER['REQUEST_METHOD'] : '') === 'POST';
+
+$eb_bild = require __DIR__ . '/schaubild_linie.php';
+$eb_bild_felder = eb_fmt() . '<input data-role="none" type="hidden" name="activetab" value="tab-schaubild">';
+if (!$eb_post) { schaubild_abruf($eb_bild, $eb_bild_felder); }
+if ($eb_post && isset($_POST['action']) && $_POST['action'] === 'schaubild') {
+    list($eb_bild_ok, $eb_bild_satz) = schaubild_absenden($eb_bild, $_POST);
+    if ($eb_bild_ok) { $eb_meldungen[] = eb_e($eb_bild_satz); } else { $eb_fehler[] = eb_e($eb_bild_satz); }
+    $eb_tab = 'tab-schaubild';
+}
 
 /* Die Einmalmeldung der vorigen Anfrage - NUR beim GET (Regeln/04): beim
  * POST ist $eb_fehler zugleich der Sammler der Eingabepruefung, und eine
@@ -879,7 +892,7 @@ if ($eb_post && sicherung_lade_eingang($_POST) !== '') {
         $eb_fehler[] = sicherung_t('K_LADE_HAKEN_FEHLT', $eb_lb);
     } else {
         $eb_ld = eb_lade_roh();
-        $eb_lv = eb_config(false);
+        $eb_lv = eb_lade_verwendet();
         $eb_un = array();
         if ($eb_ld !== null) {
             list($eb_lneu, $eb_un) = sicherung_lade_uebernehmen_stand($eb_ld, $eb_lv, sicherung_lade_beanstandungen($eb_lb, $eb_ld, $eb_lv));
@@ -943,6 +956,14 @@ if ($eb_rahmen) {
 .sm-pre { background: #f4f4f4; border: 1px solid #ccc; padding: 10px; font-size: 0.85em;
     overflow: auto; margin: 8px 0; }
 .sm-knopfreihe { display: flex; flex-wrap: wrap; gap: 10px; margin: 10px 0 4px; align-items: stretch; }
+.sm-knopfreihe form { margin: 0; display: flex; flex-wrap: wrap; gap: 10px; max-width: 100%; }
+.sm-knopfreihe form > label, .sm-knopfreihe form > input { align-self: center; }
+@media (max-width: 640px) {
+    .sm-wrap .sm-knopfreihe .sm-btn, .sm-wrap a.sm-btn, .sm-wrap button.sm-btn { min-width: 0; max-width: 100%; box-sizing: border-box; white-space: normal; flex-shrink: 1; }
+    .sm-wrap select[data-role], .sm-wrap textarea[data-role], .sm-wrap input[data-role] { max-width: 100%; box-sizing: border-box; }
+    .sm-wrap label { white-space: normal; }
+    .sm-wrap code, .sm-wrap .sm-mono { overflow-wrap: anywhere; }
+}
 /* LoxBerry bringt jQuery Mobile mit. Das formatiert JEDES <button> mit eigenem
    Hintergrund UND eigenen Hover-Regeln. Ohne !important steht weisse Schrift
    auf hellgrauem Grund - und beim Ueberfahren weiss auf weiss. Die
@@ -1097,6 +1118,8 @@ eb_lade_melden($eb_lade); ?>
 <div class="sm-tabs">
 	<a class="sm-tab<?= $eb_tab === 'tab-settings' ? ' sm-active' : '' ?>" data-ziel="tab-settings"
 	   href="index.php?form=settings"><?= eb_e(eb_t('REITER.EINSTELLUNGEN')) ?></a>
+	<a class="sm-tab<?= $eb_tab === 'tab-schaubild' ? ' sm-active' : '' ?>" data-ziel="tab-schaubild"
+	   href="index.php?form=schaubild"><?= eb_e(eb_t('SCHAUBILD.REITER')) ?></a>
 	<a class="sm-tab<?= $eb_tab === 'tab-mqtt' ? ' sm-active' : '' ?>" data-ziel="tab-mqtt"
 	   href="index.php?form=mqtt">MQTT</a>
 	<a class="sm-tab<?= $eb_tab === 'tab-loxone' ? ' sm-active' : '' ?>" data-ziel="tab-loxone"
@@ -1437,6 +1460,12 @@ if ($eb_sich_warn) { ?>
     <button data-role="none" class="sm-btn sm-b-aktion" type="submit" name="eb_zurueck" value="1"><?= eb_t('EINST.K_ZURUECK') ?></button>
   </form>
 </div>
+</div>
+
+<!-- ================= Reiter: Schaubild ================= -->
+<div class="sm-seite<?= $eb_tab === 'tab-schaubild' ? ' sm-active' : '' ?>" id="tab-schaubild">
+<h2><?= eb_e(eb_t('SCHAUBILD.REITER')) ?></h2>
+<?= schaubild_reiter_html($eb_bild, $eb_bild_felder) ?>
 </div>
 
 <!-- ================= Reiter: MQTT ================= -->
@@ -1907,6 +1936,7 @@ if (class_exists('LBWeb', false) && method_exists('LBWeb', 'loglist_html')) {
 	zeige(<?= json_encode($eb_tab) ?>);
 })();
 </script>
+<script src="beschriftung.js?v=<?= (int) @filemtime(__DIR__ . '/beschriftung.js') ?>" defer></script>
 <?php
 if ($eb_rahmen) {
     LBWeb::lbfooter();

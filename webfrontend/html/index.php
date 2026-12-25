@@ -26,8 +26,11 @@
  * in der Adresse steht.
  */
 
+require_once __DIR__ . '/eingaben.php';
+eingaben_pruefen();
 error_reporting(E_ALL & ~E_DEPRECATED & ~E_NOTICE);
 require_once __DIR__ . '/eb_lib.php';
+schaubild_band_http('aktion', array('wert'), array('status', 'json'));
 
 header('Content-Type: text/plain; charset=utf-8');
 header('Cache-Control: no-store');
@@ -53,14 +56,14 @@ $eb_ist = (isset($_GET['token']) && is_string($_GET['token'])) ? $_GET['token'] 
  * nicht. Kein Geraetekontakt, kein Schreibzugriff, kein Protokolleintrag.
  * Ein falsches Wortzeichen wird genauso abgewiesen wie sonst auch - der
  * Selbsttest ist keine Abkuerzung an der Sicherheit vorbei. */
-$eb_selftest = isset($_GET['selftest']) && (string) $_GET['selftest'] === '1';
+$eb_selftest = isset($_GET['selftest']) && $_GET['selftest'] === '1';
 if ($eb_selftest) {
     if ($eb_soll === '') {
         http_response_code(403);
         echo "SELFTEST;OK=0;ERR=KEIN_TOKEN_EINGERICHTET\n";
         exit;
     }
-    if (!hash_equals($eb_soll, $eb_ist)) {
+    if (!schaubild_band_frei(hash_equals($eb_soll, $eb_ist))) {
         http_response_code(403);
         echo "SELFTEST;OK=0;ERR=TOKEN\n";
         exit;
@@ -75,7 +78,7 @@ if ($eb_soll === '') {
     echo "Die Plugin-Oberflaeche wurde noch nie geoeffnet - es gibt noch kein Wortzeichen.\n";
     exit;
 }
-if (!hash_equals($eb_soll, $eb_ist)) {
+if (!schaubild_band_frei(hash_equals($eb_soll, $eb_ist))) {
     http_response_code(403);
     echo "FEHLER;OK=0;GRUND=TOKEN\n";
     exit;

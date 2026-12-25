@@ -83,7 +83,7 @@ eb_wurzel_suchen() {
 }
 BASE=""
 if [ -n "${LBHOMEDIR:-}" ] && [ -d "$LBHOMEDIR/config/plugins" ] \
-   && [ -d "$LBHOMEDIR/data/plugins" ]; then
+   && [ -d "$LBHOMEDIR/data/plugins" ] && [ -f "$LBHOMEDIR/config/system/general.json" ]; then
     BASE=$(cd "$LBHOMEDIR" && pwd -P)
 else
     BASE=$(eb_wurzel_suchen) || BASE=""

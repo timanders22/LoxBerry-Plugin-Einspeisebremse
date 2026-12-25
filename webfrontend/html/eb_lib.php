@@ -5,6 +5,7 @@ require_once __DIR__ . '/meldung.php';     // Statusmeldungen an SignalBot (seit
  * sichern" und "Einstellungen zurueckspielen" verhalten sich in allen Plugins des Hauses gleich. Liegt neben
  * dieser Datei und schuetzt sich selbst gegen doppeltes Laden. */
 require_once __DIR__ . '/sicherung.php';
+require_once __DIR__ . '/schaubild.php';
 require_once __DIR__ . '/haus_bereiche.php';     // gemeinsame Bereiche unter haus/ (seit 0.9.51, Regeln/07)
 /**
  * Einspeisebremse - gemeinsame Bibliothek
@@ -278,6 +279,7 @@ function eb_vorgaben()
          * quittiert die Bruecke einschalten, ausschalten und stufe mit "abgelehnt: zweiter Haken aus". */
         'befehle_mqtt_ein'     => 0,
         'befehle_mqtt_steuern' => 0,
+        'schaubild'       => schaubild_vorgaben(),
         'aktionstoken'    => '',
     );
     /* Jede Messquelle bekommt ihren Platz - aus der EINEN Liste. Was oben
@@ -613,12 +615,20 @@ function eb_lade_b($maskiert = true)
     return $b;
 }
 
+/** Der verwendete Stand mit dem Sprachblock, wie er im Betrieb gilt (ein ungueltiger als 'aus'). */
+function eb_lade_verwendet($cfg = null)
+{
+    if (!is_array($cfg)) { $cfg = eb_config(false); }
+    if (is_array($cfg) && array_key_exists('tts', $cfg)) { $cfg['tts'] = eb_tts($cfg); }
+    return $cfg;
+}
+
 /** Die Lade-Beanstandungen: rohe Dateiwerte gegen den verwendeten Stand ($cfg, sonst eb_config(false)). */
 function eb_lade_beanstandungen($cfg = null, $maskiert = true)
 {
     $d = eb_lade_roh();
     if ($d === null) { return array(); }
-    return sicherung_lade_beanstandungen(eb_lade_b($maskiert), $d, is_array($cfg) ? $cfg : eb_config(false));
+    return sicherung_lade_beanstandungen(eb_lade_b($maskiert), $d, eb_lade_verwendet($cfg));
 }
 
 /** Vor dem Schreiben: jedes beanstandete Feld, das $cfg nicht geaendert hat, bekommt seinen Dateiwert zurueck. */
@@ -626,7 +636,7 @@ function eb_lade_behalten(array $cfg)
 {
     $d = eb_lade_roh();
     if ($d === null) { return $cfg; }
-    $v = eb_config(false);
+    $v = eb_lade_verwendet();
     list($cfg, ) = sicherung_lade_behalten($cfg, $d, $v, sicherung_lade_beanstandungen(eb_lade_b(false), $d, $v));
     return $cfg;
 }
@@ -2600,6 +2610,7 @@ function eb_wert_pruefen($k, $w)
         }
         return '';
     }
+    if ($k === 'schaubild') { return implode(' ', array_map(function ($x) { return schaubild_t($x, array('t' => 'eb_t')); }, schaubild_block_pruefen($w))); }
     if (in_array($k, array('ein', 'speicher_zuerst', 'mqtt_ein', 'bilanz_ein',
                            'verlauf_ein', 'speicher_extern', 'haus_netz_ein', 'steller_von_ein',
                            'befehle_mqtt_ein', 'befehle_mqtt_steuern'), true)) {
@@ -2683,6 +2694,17 @@ function eb_ansage_schluessel()
 function eb_ansage_vorgaben()
 {
     return array('tts' => ansage_werk_block(), 'ansage_regeln' => ansage_regeln_vorgaben(), 'ansage_haken' => array('notfall' => 1), 'meldung' => meld_vorgaben(eb_meld_haken_vorgabe(), eb_meld_haken_vorgabe()), 'ansage_token_herkunft' => array(), 'ansage_aus_datei' => 0);
+}
+
+/** Der Satz, warum ein Schluessel der Sprachansagen nicht gilt (nie ein Wert); ohne Kennung des Moduls der allgemeine Satz. */
+function eb_ansage_warum($k, $w)
+{
+    $g = '';
+    if ($k === 'tts' && is_array($w)) { ansage_wert_pruefen(ansage_sicherung_bereinigen($w), $g, eb_ansage_modi()); }
+    if ($k === 'ansage_regeln' && is_array($w)) { ansage_regeln_wert($w, $g); }
+    if ($g === '') { return eb_t('ANSAGEPLUGIN.M_FEHL'); }
+    $t = ansage_kennung_text($g, eb_ansage_k());
+    return strpos($t, $k . '.') === 0 ? $t : $k . ': ' . $t;
 }
 
 /** Wertpruefung fuer die Sprachansagen: null = nicht meine Schluessel, sonst tauglich ja/nein. */
@@ -3148,7 +3170,7 @@ function eb_sicherung_beschreibung()
                           * sie abgewiesen. Gemessen am Block der DATEI, denn Regel 3 des Moduls setzt ein leeres
                           * Feld vorher auf den geltenden Wert. */
                          if (ansage_sicherung_mangel($roh) || eb_ansage_wert('tts', ansage_sicherung_bereinigen($w)) !== true) {
-                             return eb_t('ANSAGEPLUGIN.M_FEHL');
+                             return eb_e(eb_ansage_warum('tts', $w));
                          }
                          return '';
                      },
@@ -3159,6 +3181,7 @@ function eb_sicherung_beschreibung()
         'ansage_regeln' => sicherung_block(array_keys(ansage_regeln_vorgaben())),
         'ansage_haken' => sicherung_block(array('notfall')),
         'meldung'      => meld_sicherung_knoten(eb_ansage_anlaesse(), eb_meld_k()),     // 0.9.51
+        'schaubild'    => schaubild_sicherung_knoten(array('t' => 'eb_t')),
         'steller' => sicherung_liste($steller),
         'sp_steller' => sicherung_block($steller),
     );
@@ -3181,7 +3204,7 @@ function eb_sicherung_beschreibung()
         'nie_aus_datei' => array('ansage_token_herkunft', 'ansage_aus_datei'),
         'pruefen' => function ($k, $w) {
             $a = eb_ansage_wert($k, $w);
-            if ($a !== null) { return $a ? '' : eb_t('ANSAGEPLUGIN.M_FEHL'); }
+            if ($a !== null) { return $a ? '' : eb_e(eb_ansage_warum((string) $k, $w)); }
             $grund = eb_wert_taugt($w) ? eb_wert_pruefen($k, $w) : 'unbrauchbarer Wert';
             return $grund === '' ? '' : sprintf(eb_t('EINST.SICH_WERT'),
                 htmlspecialchars((string) $k, ENT_QUOTES, 'UTF-8'), htmlspecialchars($grund, ENT_QUOTES, 'UTF-8'));
@@ -3216,7 +3239,7 @@ function eb_sicherung_beschreibung()
  */
 function eb_sicherung_spaete_schluessel()
 {
-    return array_merge(eb_sicherung_neue_schluessel(), array('tts', 'ansage_regeln', 'ansage_haken'));
+    return array_merge(eb_sicherung_neue_schluessel(), array('tts', 'ansage_regeln', 'ansage_haken', 'schaubild'));
 }
 
 /**
@@ -3681,7 +3704,7 @@ function eb_befehl_ausfuehren($aktion, $roh, $quelle = 'http')
 {
     $roh = trim((string) $roh);
     $cfg = eb_config(false);
-    $weg = ($quelle === 'mqtt') ? 'ueber MQTT' : 'ueber den Endpunkt';
+    $weg = ($quelle === 'mqtt') ? 'ueber MQTT' : ($quelle === 'web' ? 'ueber das Schaubild' : 'ueber den Endpunkt');
     if ($aktion === 'ein') {
         /* Abweisen statt zurechtbiegen: (int)"aus" waere 0, und die Regelung
          * ginge auf einen Tippfehler hin aus, ohne dass jemand es merkt. */

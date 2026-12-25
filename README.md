@@ -3,9 +3,20 @@
 **Null- oder begrenzte Einspeisung für mehrere Wechselrichter und Hybrid-Speicher.**
 Misst am Netzzähler, füllt erst den Speicher, regelt erst dann ab.
 
-Version 0.9.53 · LoxBerry ab 3.0 · PHP 7.4 und 8.x
+Version 0.9.54 · LoxBerry ab 3.0 · PHP 7.4 und 8.x
 
 ---
+
+## Neu in 0.9.54
+
+- **Neuer Reiter „Schaubild“:** Er zeigt den Energiefluss, die Einspeisung am Netzpunkt mit der erlaubten Grenze und dem Totband, die Stellwerte der letzten zwei Stunden und was die Bremse mit den letzten Messwerten täte. Die erlaubte Einspeisung lässt sich als Linie ziehen, die Regelung ein- und ausschalten und die Zielstufe wählen; das Schalten ist ab Werk aus. Ein Probelauf nennt vorher, was geschähe und was es aufhielte, und die Seite führt die letzten 20 Befehle auf.
+- Der Endpunkt gibt bei einem absichtlich falsch aufgebauten Aufruf der Selbstprüfung keine PHP-Meldung mehr aus.
+- Der gelbe Kasten über den Reitern zeigt bei ungültigen Angaben zur Sprachausgabe jetzt den Stand, der wirklich gilt (die Ansage ist aus).
+- Der gelbe Kasten und *Einstellungen zurückspielen* nennen jetzt den Grund, aus dem eine Angabe zur Sprachausgabe nicht gilt.
+- Das Entfernungsskript und das Dienstskript erkennen das LoxBerry-Verzeichnis nur noch an, wenn darin `config/system/general.json` liegt.
+- Beschriftungen sind mit ihrem Eingabefeld verbunden: Ein Klick auf den Text setzt den Cursor in das Feld, und ein Vorleseprogramm nennt es.
+- Kommt ein Eingabewert als Liste statt als Text, antwortet das Plugin mit „400“ und einer Erklärung statt mit einer PHP-Meldung.
+- Reiter *Test*: Ist ein Eintrag der Sprachausgabe ungültig, nennt die Prüfzeile ihn samt Grund. Bisher stand dort nur, dass die Ansage aus ist.
 
 ## Neu in 0.9.53
 

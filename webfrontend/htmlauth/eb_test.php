@@ -678,6 +678,9 @@ function eb_selbstpruefung()
     }
     }
 
+    list($bg, $bs) = schaubild_pruefzeile(require __DIR__ . '/schaubild_linie.php');
+    $z[] = eb_pruefzeile(eb_klartext('SCHAUBILD.PRUEFUNG'), $bg ? 1 : 0, $bs);
+
     /* ---- Die Vorlage fuer Loxone ---- */
     list($vname, $vxml) = eb_vorlage();
     libxml_use_internal_errors(true);
