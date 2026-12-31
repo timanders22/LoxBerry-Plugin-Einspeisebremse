@@ -143,6 +143,9 @@ function eb_speicher_wirkt($lade_ist, $lade_soll, $zust, $jetzt, $wartezeit_s)
     if ($seit <= 0.0) { return array(1, $jetzt, $ist, 0.0); }
     // Die Wartezeit laeuft noch - dem Speicher Zeit lassen.
     if ($jetzt - $seit < $warte) { return array(1, $seit, $basis, 0.0); }
+    // Er laedt schon, was verlangt ist - mehr steigen kann er nicht (etwa am
+    // Deckel lade_max_w, waehrend trotzdem noch Ueberschuss hinausgeht).
+    if ($ist > 0.0 && $soll - $ist <= max(100.0, 0.1 * $soll)) { return array(1, $jetzt, $ist, 0.0); }
     // Jetzt wird gemessen: ist die Ladeleistung wirklich gestiegen?
     $verlangt = max(100.0, 0.3 * max(0.0, $soll - $basis));
     if ($ist - $basis >= $verlangt) { return array(1, $jetzt, $ist, 0.0); }
@@ -359,6 +362,13 @@ function eb_regeln($mess, $cfg, $zust, $jetzt)
      * greift weiter nach notfall_s. */
     if (!empty($mess['wiederholt'])) {
         $erg['anlass'] = 'messwert_wiederholt';
+        /* Auch die laufenden Fristen bleiben, wie sie sind. Sonst begaennen
+         * die Wartezeit fuer Loxone und die Probe des Speichers mit jedem
+         * wiederholten Wert von vorn; bei einem Zaehler, der seltener sendet
+         * als der Takt, liefen sie nie ab, und es wuerde nie abgeregelt. */
+        $erg['sp_probe_seit'] = eb_zahl(isset($zust['sp_probe_seit']) ? $zust['sp_probe_seit'] : 0, 0.0);
+        $erg['sp_probe_lade'] = eb_zahl(isset($zust['sp_probe_lade']) ? $zust['sp_probe_lade'] : 0, 0.0);
+        if ($extern) { $erg['ext_seit'] = eb_zahl(isset($zust['ext_seit']) ? $zust['ext_seit'] : 0, 0.0); }
         return eb_grenzen_wahren($erg, $anlage_max, $lade_max);
     }
 
@@ -851,6 +861,12 @@ function eb_selbsttest($ausgabe = true)
         array('sp_probe_seit' => 1000, 'sp_probe_lade' => 0), 1030, 20);
     $pruef('Speicher folgt nicht: Weg gesperrt', $fo, 0);
     $pruef('und zwar bis zehn Wartezeiten spaeter', $sb, 1230);
+    list($fo, $ps, $pl, $sb) = eb_speicher_wirkt(2950, 3000,
+        array('sp_probe_seit' => 1000, 'sp_probe_lade' => 2950), 1030, 20);
+    $pruef('Speicher laedt schon das ganze Soll: Weg bleibt offen', $fo, 1);
+    list($fo, $ps, $pl, $sb) = eb_speicher_wirkt(1000, 3000,
+        array('sp_probe_seit' => 1000, 'sp_probe_lade' => 1000), 1030, 20);
+    $pruef('Speicher bleibt weit unter dem Soll stehen: Weg gesperrt', $fo, 0);
     list($fo, $ps, $pl, $sb) = eb_speicher_wirkt(0, 2000,
         array('sp_sperre_bis' => 1230), 1100, 20);
     $pruef('waehrend der Sperre bleibt er gesperrt', $fo, 0);
@@ -887,6 +903,21 @@ function eb_selbsttest($ausgabe = true)
     $rw = eb_regeln(array('netz' => -1500, 'erzeugung' => null, 'alter_s' => 120, 'wiederholt' => 1),
                    $cfg, array('drossel_w' => 4500), 1000);
     $pruef('wiederholter Wert ueber notfall_s: Notfall greift', $rw['anlass'], 'messwert_alt');
+    /* Die Fristen laufen ueber einen wiederholten Wert hinweg weiter: Takt 5 s,
+     * der Zaehler liefert nur in jedem zweiten Durchlauf etwas Neues. */
+    $fz = array('drossel_w' => 5000, 'lade_soll_w' => 0);
+    $fc = array_merge($cfg, array('speicher_extern' => 1, 'extern_wirkung_s' => 60));
+    for ($i = 0; $i <= 12; $i++) {
+        $fr = eb_regeln(array('netz' => -1500, 'erzeugung' => 5000, 'soc' => 40, 'lade_ist' => 0, 'alter_s' => 3,
+                              'aufnahme_w' => 2000, 'wiederholt' => $i % 2), $fc, $fz, 1000 + 5 * $i);
+        $fz = array_merge($fz, array('drossel_w' => $fr['drossel_w'], 'ext_seit' => $fr['ext_seit'],
+                                     'ext_sperre_bis' => $fr['ext_sperre_bis']));
+    }
+    $pruef('extern: Wartezeit laeuft ueber wiederholte Werte ab', $fr['anlass'], 'extern_abgelaufen');
+    $fr = eb_regeln(array('netz' => -1500, 'alter_s' => 3, 'wiederholt' => 1), $cfg,
+                    array('drossel_w' => 5000, 'lade_soll_w' => 1000, 'sp_probe_seit' => 990, 'sp_probe_lade' => 300), 1000);
+    $pruef('wiederholter Wert: Speicherprobe laeuft weiter', $fr['sp_probe_seit'], 990);
+    $pruef('wiederholter Wert: mit ihrer Ausgangsleistung', $fr['sp_probe_lade'], 300);
     // Ohne Zaehlerwert ist der Ueberschuss UNBEKANNT, nicht null.
     $pruef('ohne Zaehlerwert bleibt der Ueberschuss unbekannt',
            $r['ueberschuss_w'] === null ? 'null' : 'zahl', 'null');
